@@ -31,6 +31,7 @@ const EditAdvertisement = () => {
   const [fetching, setFetching] = useState(true);
   const [bannerImage, setBannerImage] = useState(null);
   const [preview, setPreview] = useState("");
+  const [originalPreview, setOriginalPreview] = useState("");
   const [cropFile, setCropFile] = useState(null);
   const [form, setForm] = useState({
     name: "",
@@ -76,6 +77,7 @@ const EditAdvertisement = () => {
         isEnabled: Boolean(ad.isEnabled),
       });
       setPreview(getImageUrl(ad.bannerImage));
+      setOriginalPreview(getImageUrl(ad.bannerImage));
     } catch (error) {
       toast.error(formatErrorMessage(error, "Failed to load advertisement"));
     } finally {
@@ -111,16 +113,23 @@ const EditAdvertisement = () => {
 
   const handleCropDone = (croppedFile) => {
     setBannerImage(croppedFile);
-    setPreview(URL.createObjectURL(croppedFile));
+
     setCropFile(null);
   };
 
   const handleUseOriginalImage = () => {
     if (!cropFile) return;
     setBannerImage(cropFile);
-    setPreview(URL.createObjectURL(cropFile));
+
     setCropFile(null);
   };
+
+  useEffect(() => {
+    if (!bannerImage) return;
+    const url = URL.createObjectURL(bannerImage);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [bannerImage]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -236,6 +245,8 @@ const EditAdvertisement = () => {
             {preview && (
               <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
                 <MediaPreview src={preview} type="image" name={bannerImage?.name || "Advertisement banner"} showName className="h-72" />
+                {bannerImage && <button type="button" disabled={loading} onClick={() => { setBannerImage(null); setPreview(originalPreview); }} className="mt-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600 hover:bg-red-50">Discard new image</button>}
+                {!bannerImage && <p className="mt-2 text-xs text-slate-500">A banner image is required. Choose a new image to replace the saved banner.</p>}
                 <p className="mt-2 text-xs font-semibold text-slate-500">
                   Use crop before saving. You can also use original image from crop popup.
                 </p>

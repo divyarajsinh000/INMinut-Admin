@@ -73,16 +73,23 @@ const AddAdvertisement = () => {
 
   const handleCropDone = (croppedFile) => {
     setBannerImage(croppedFile);
-    setPreview(URL.createObjectURL(croppedFile));
+
     setCropFile(null);
   };
 
   const handleUseOriginalImage = () => {
     if (!cropFile) return;
     setBannerImage(cropFile);
-    setPreview(URL.createObjectURL(cropFile));
+
     setCropFile(null);
   };
+
+  useEffect(() => {
+    if (!bannerImage) return;
+    const url = URL.createObjectURL(bannerImage);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [bannerImage]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -198,6 +205,7 @@ const AddAdvertisement = () => {
             {preview && (
               <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
                 <MediaPreview src={preview} type="image" name={bannerImage?.name || "Advertisement banner"} showName className="h-72" />
+                {bannerImage && <button type="button" disabled={loading} onClick={() => { setBannerImage(null); setPreview(""); }} className="mt-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600 hover:bg-red-50">Remove image</button>}
                 <p className="mt-2 text-xs font-semibold text-slate-500">
                   Use crop before saving. You can also use original image from crop popup.
                 </p>

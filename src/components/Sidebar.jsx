@@ -48,17 +48,17 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
     : [
         { to: "/dashboard", icon: FiHome, label: "Dashboard" },
         { to: "/news", icon: FiFileText, label: "News" },
-        { to: "/analytics", icon: FiBarChart2, label: "Analytics" },
+         { to: "/profile", icon: FiUser, label: "Profile" },
         { to: "/advertisements", icon: FiImage, label: "Advertisements" },
-        { to: "/profile", icon: FiUser, label: "Profile" },
+       
       ];
 
   const superAdminItems = [
     { to: "/categories", icon: FiTag, label: "Categories" },
     { to: "/locations", icon: FiMapPin, label: "Locations" },
-    { to: "/guest-users", icon: FiSmartphone, label: "App Users" },
-    { to: "/users", icon: FiUsers, label: "Admin Users" },
+       { to: "/users", icon: FiUsers, label: "Admin Users" },
     { to: "/embeds", icon: FiCode, label: "Embed Codes" },
+    { to: "/guest-users", icon: FiSmartphone, label: "App Users" },
     { to: "/settings", icon: FiSettings, label: "Settings" },
   ];
 
@@ -118,7 +118,7 @@ const Sidebar = ({ open = false, onClose = () => {} }) => {
       </div>
 
       <nav className="relative z-10 flex-1 space-y-2 overflow-y-auto px-4 pb-4">
-        {[...navItems, ...(user?.role === "super-admin" ? superAdminItems : user?.role === "editor" ? editorItems : [])].map((item) => {
+        {[...navItems, ...(user?.role === "super-admin" ? superAdminItems : user?.role === "editor" ? editorItems : []), ...(user?.role === "reporter" ? [] : [{ to: "/analytics", icon: FiBarChart2, label: "Analytics" }])].map((item) => {
           const Icon = item.icon;
           return (
             <Link key={item.to} to={item.to} onClick={onClose} className={linkClass(item.to)}>

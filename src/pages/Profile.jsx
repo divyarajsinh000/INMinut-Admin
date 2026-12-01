@@ -5,14 +5,16 @@ import { useAuth } from "../context/AuthContext";
 import { toast } from "react-toastify";
 import { formatErrorMessage } from "../utils/errorMessage";
 import { getFullMediaUrl } from "../components/MediaPreview";
-import { FiCamera, FiMail, FiUser, FiKey, FiShield } from "react-icons/fi";
+import { FiCamera, FiMail, FiUser, FiKey, FiShield, FiTrash2 } from "react-icons/fi";
 import ImageCropModal from "../components/ImageCropModal";
 
 const Profile = () => {
   const { user, setUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [removeImage, setRemoveImage] = useState(false);
+  const [localPreview, setLocalPreview] = useState("");
+  const previewUrl = removeImage ? "" : selectedFile ? localPreview : getFullMediaUrl(user?.profileImage || "");
   const [cropFile, setCropFile] = useState(null);
   const [form, setForm] = useState({
     name: "",
@@ -29,9 +31,7 @@ const Profile = () => {
         currentPassword: "",
         password: "",
       });
-      if (user.profileImage) {
-        setPreviewUrl(getFullMediaUrl(user.profileImage));
-      }
+
     }
   }, [user]);
 
@@ -39,7 +39,7 @@ const Profile = () => {
   useEffect(() => {
     if (selectedFile) {
       const url = URL.createObjectURL(selectedFile);
-      setPreviewUrl(url);
+      setLocalPreview(url);
       return () => URL.revokeObjectURL(url);
     }
   }, [selectedFile]);
@@ -66,14 +66,14 @@ const Profile = () => {
 
   const handleCropDone = (croppedFile) => {
     setSelectedFile(croppedFile);
-    setPreviewUrl(URL.createObjectURL(croppedFile));
+    setRemoveImage(false);
     setCropFile(null);
   };
 
   const handleUseOriginalImage = () => {
     if (!cropFile) return;
     setSelectedFile(cropFile);
-    setPreviewUrl(URL.createObjectURL(cropFile));
+    setRemoveImage(false);
     setCropFile(null);
   };
 
@@ -110,6 +110,8 @@ const Profile = () => {
       }
       if (selectedFile) {
         formData.append("profileImage", selectedFile);
+      } else if (removeImage) {
+        formData.append("remove_profileImage", "true");
       }
 
       const res = await axiosInstance.put("/admin/profile/update", formData, {
@@ -118,7 +120,12 @@ const Profile = () => {
         },
       });
 
+      if (removeImage && res.data.data?.profileImage) {
+        toast.error("Profile image was not removed. Deploy the updated backend and retry.");
+        return;
+      }
       setUser(res.data.data);
+      setRemoveImage(false);
       setForm((prev) => ({ ...prev, password: "", currentPassword: "" }));
       setSelectedFile(null);
       toast.success("Profile updated successfully");
@@ -163,6 +170,11 @@ const Profile = () => {
                 className="hidden"
               />
             </div>
+            {(selectedFile || user?.profileImage) && !removeImage && (
+              <button type="button" disabled={loading} onClick={() => { setSelectedFile(null); setRemoveImage(Boolean(user?.profileImage)); }} className="mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"><FiTrash2 /> Remove image</button>
+            )}
+            {selectedFile && user?.profileImage && <button type="button" disabled={loading} onClick={() => setSelectedFile(null)} className="mt-2 text-sm text-slate-600">Discard new image</button>}
+            {removeImage && <><p className="mt-3 text-xs text-red-600">Image will be removed when you save your profile.</p><button type="button" disabled={loading} onClick={() => setRemoveImage(false)} className="mt-2 text-sm font-semibold text-slate-600">Undo removal</button></>}
             {selectedFile && (
               <p className="mt-3 text-xs font-bold text-red-600 bg-red-50 px-3 py-1 rounded-full">
                 New image selected

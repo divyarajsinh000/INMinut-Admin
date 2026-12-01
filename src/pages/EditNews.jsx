@@ -1,3 +1,4 @@
+import { showNewsNotificationResult } from "../utils/newsNotificationResult";
 import { sanitizeRichText } from "../utils/sanitizeHtml";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -472,11 +473,7 @@ const EditNews = () => {
         },
       });
       
-      const notification = res.data?.notification;
-      if (notification?.skipped) toast.success("News updated. Notification skipped.");
-      else if (notification?.success === false) toast.warning("News updated, but notification delivery failed.");
-      else if (notification) toast.success(`News updated. Notifications sent: ${notification.sent || 0}`);
-      else toast.success("News updated successfully");
+      showNewsNotificationResult(res.data?.notification, "updated");
       navigate("/news");
     } catch (error) {
       toast.error(formatErrorMessage(error, "Failed to update news"));
@@ -891,7 +888,7 @@ const EditNews = () => {
                 <div className="pr-4">
                   <p className="font-bold text-slate-800">Send Notification For This Edit</p>
                   <p className="text-xs text-slate-500">
-                    Off by default. Turn on to send a push notification if this news is visible.
+                    Off by default. Turn on to send a push notification if this news is visible. The backend automatically includes the first supported news image and saves notification history for targeted guests.
                   </p>
                 </div>
                 <label className="inline-flex shrink-0 cursor-pointer items-center gap-3">
