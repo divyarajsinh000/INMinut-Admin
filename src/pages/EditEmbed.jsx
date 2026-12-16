@@ -9,12 +9,16 @@ import ToggleSwitch from "../components/ToggleSwitch";
 
 import EmbedAppPreview from "../components/EmbedAppPreview";
 import EmbedCategoryPicker from "../components/EmbedCategoryPicker";
+import { validateUniversalEmbed } from "../utils/universalEmbed";
 
 const EditEmbed = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(true);
+  const [loadedId, setLoadedId] = useState(null);
+  const fetching = loadedId !== id;
+  const [originalCode, setOriginalCode] = useState("");
+  const [renderMode, setRenderMode] = useState("legacy");
   const [form, setForm] = useState({
     title: "",
     embedCode: "",
@@ -60,11 +64,15 @@ const EditEmbed = () => {
     fetchCategories();
   }, []);
 
-  const fetchEmbed = async () => {
-    try {
-      const res = await axiosInstance.get(`/embeds/${id}`);
-      const data = res.data.data;
-      if (data) {
+  useEffect(() => {
+    let active = true;
+    axiosInstance.get(`/embeds/${id}/source`)
+      .then((res) => {
+        if (!active) return;
+        const data = res.data.data;
+        if (!data) throw new Error("Embed details are missing");
+        setOriginalCode(data.embedCode || "");
+        setRenderMode(data.renderMode || "legacy");
         setForm({
           title: data.title || "",
           embedCode: data.embedCode || "",
@@ -80,14 +88,15 @@ const EditEmbed = () => {
           isEnabled: data.isEnabled ?? true,
           categories: data.categories ? data.categories.map(c => c._id || c) : [],
         });
-      }
-    } catch (error) {
-      toast.error(formatErrorMessage(error, "Failed to load embed details"));
-      navigate("/embeds");
-    } finally {
-      setFetching(false);
-    }
-  };
+        setLoadedId(id);
+      })
+      .catch((error) => {
+        if (!active) return;
+        toast.error(formatErrorMessage(error, "Failed to load embed details"));
+        navigate("/embeds");
+      });
+    return () => { active = false; };
+  }, [id, navigate]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -106,11 +115,17 @@ const EditEmbed = () => {
       return;
     }
 
+    const sourceChanged = form.embedCode !== originalCode;
+    if (sourceChanged) {
+      const sourceError = validateUniversalEmbed(form.embedCode);
+      if (sourceError) { toast.error(sourceError); return; }
+    }
+
     try {
       setLoading(true);
       await axiosInstance.put(`/embeds/${id}`, {
         title: form.title,
-        embedCode: form.embedCode,
+        ...(sourceChanged ? { embedCode: form.embedCode, renderMode: "isolated" } : {}),
         shareUrl: form.shareUrl.trim(),
         height: Number(form.height),
         width: form.width === "" ? null : Number(form.width),
@@ -132,10 +147,6 @@ const EditEmbed = () => {
       setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchEmbed();
-  }, [id]);
 
   return (
     <AdminLayout title="Edit Embed Code">
@@ -169,7 +180,12 @@ const EditEmbed = () => {
                 placeholder="Paste <iframe>, <script> block, HTML, or a direct URL link here..."
                 className="w-full border rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500 font-mono text-sm"
               />
-              <p className="text-xs text-slate-500 mt-1">Ensure the code contains correct responsive tags, or paste a direct URL (e.g., https://youtube.com/...).</p>
+              <p className="text-xs text-slate-500 mt-1">HTML, external scripts, inline scripts, iframes and HTTPS URLs are accepted (up to 256 KB).</p>
+              {renderMode === "isolated" || form.embedCode !== originalCode ? (
+                <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Only publish code from a source you trust. This universal widget requires the updated mobile renderer; older apps display an update notice if enabled.</p>
+              ) : (
+                <p className="mt-2 text-xs text-slate-500">Existing legacy widget. Changes to title, sizing or categories alone preserve its current mobile behavior. Changing the code saves it as a universal widget.</p>
+              )}
             </div>
 
             <div className="space-y-3 rounded-xl border border-slate-200 p-4">

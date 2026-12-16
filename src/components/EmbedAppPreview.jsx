@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getEmbedSizing, embedSizingCss, embedSizingScript } from "../utils/embedSizing";
+import { WIDGET_SANDBOX, WIDGET_RESOURCE_POLICY, validateUniversalEmbed } from "../utils/universalEmbed";
 function normalizeEmbedUrl(value) {
   value = value.trim();
   if (!/^(https?:\/\/|\/\/)/i.test(value) || /\s/.test(value)) return "";
@@ -27,20 +28,21 @@ function normalizeEmbedUrl(value) {
 }
 
 const escapeAttribute = value => value.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-const buildHtmlDocument = (code, sizing, key) => `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="referrer" content="strict-origin-when-cross-origin"/><style>blockquote,iframe,video,img,embed,object{max-width:100% !important;box-sizing:border-box !important;border-radius:8px;} ${embedSizingCss(sizing)}</style></head><body><div id="embed-fit"><div id="embed-content">${code}</div></div>${embedSizingScript(sizing,key)}${/instagram-media/i.test(code) && !/instagram\.com\/embed\.js/i.test(code) ? '<script async src="https://www.instagram.com/embed.js"></script>' : ""}</body></html>`;
+const buildHtmlDocument = (code, sizing, key) => `<!doctype html><html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><meta name="referrer" content="no-referrer"/><meta http-equiv="Content-Security-Policy" content="${WIDGET_RESOURCE_POLICY}"/><style>blockquote,iframe,video,img,embed,object{max-width:100% !important;box-sizing:border-box !important;border-radius:8px;} ${embedSizingCss(sizing)}</style></head><body><div id="embed-fit"><div id="embed-content">${code}</div></div>${embedSizingScript(sizing,key)}${/instagram-media/i.test(code) && !/instagram\.com\/embed\.js/i.test(code) ? '<script async src="https://www.instagram.com/embed.js"></script>' : ""}</body></html>`;
 
 export default function EmbedAppPreview({ form }) {
   const code = String(form.embedCode || "").trim();
+  const previewError = code ? validateUniversalEmbed(code) : "";
   const sizing = useMemo(() => getEmbedSizing(code, form.height, form.width, form.autoSize === true, { widthMode: form.widthMode, paddingHorizontal: form.paddingHorizontal, paddingVertical: form.paddingVertical, alignment: form.alignment }), [code, form.height, form.width, form.autoSize, form.widthMode, form.paddingHorizontal, form.paddingVertical, form.alignment]);
   const key = JSON.stringify([code, form.height, form.width, form.autoSize, form.widthMode, form.paddingHorizontal, form.paddingVertical, form.alignment]);
   const iframeRef = useRef(null);
   const [measurement, setMeasurement] = useState(null);
   const height = sizing.autoSize && measurement?.key === key ? measurement.height : sizing.fallbackHeight;
   const directUrl = normalizeEmbedUrl(code);
-  const html = useMemo(() => buildHtmlDocument(directUrl ? `<iframe src="${escapeAttribute(directUrl)}" width="100%" height="${Math.max(60,sizing.fallbackHeight-2*sizing.paddingVertical)}" style="border:0" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>` : code, sizing, key), [code, directUrl, sizing, key]);
+  const html = useMemo(() => previewError ? "" : buildHtmlDocument(directUrl ? `<iframe src="${escapeAttribute(directUrl)}" width="100%" height="${Math.max(60,sizing.fallbackHeight-2*sizing.paddingVertical)}" style="border:0" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>` : code, sizing, key), [code, directUrl, sizing, key, previewError]);
   useEffect(() => {
     const receive = event => {
-      if (event.source !== iframeRef.current?.contentWindow) return;
+      if (event.source !== iframeRef.current?.contentWindow || event.origin !== "null") return;
       const data = event.data;
       if (sizing.autoSize && data?.type === "embed-size" && data.key === key && typeof data.height === "number" && Number.isFinite(data.height)) setMeasurement({ key, height: Math.max(80, Math.min(4000, Math.round(data.height))) });
     };
@@ -78,10 +80,10 @@ export default function EmbedAppPreview({ form }) {
           </div>
 
           <div className="w-full overflow-hidden bg-white" style={{ height: `${height}px` }}>
-            {!code ? (
-              <div className="flex h-full items-center justify-center px-6 text-center text-sm font-bold text-slate-400">Paste embed HTML or a direct URL to preview it here.</div>
+            {!code || previewError ? (
+              <div className="flex h-full items-center justify-center px-6 text-center text-sm font-bold text-slate-400">{previewError || "Paste embed HTML or a direct URL to preview it here."}</div>
             ) : (
-              <iframe ref={iframeRef} key={key} title="Embed preview" srcDoc={html} className="h-full w-full border-0" sandbox="allow-scripts allow-forms allow-popups allow-presentation" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              <iframe ref={iframeRef} key={key} title="Embed preview" srcDoc={html} className="h-full w-full border-0" sandbox={WIDGET_SANDBOX} allow="autoplay; encrypted-media; fullscreen; picture-in-picture; camera 'none'; microphone 'none'; geolocation 'none'; payment 'none'; clipboard-read 'none'; clipboard-write 'none'" allowFullScreen referrerPolicy="no-referrer" />
             )}
           </div>
         </div>
@@ -90,7 +92,7 @@ export default function EmbedAppPreview({ form }) {
           {sizing.autoSize ? "Auto Fit" : "Manual"} · Content height: {height} px
         </div>
 
-        {directUrl && (
+        {directUrl && !previewError && (
           <a href={directUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block text-center text-sm font-semibold text-red-600 underline">Open link in browser</a>
         )}
         <p className="mt-2 px-2 text-center text-[11px] font-semibold leading-4 text-slate-400">

@@ -47,7 +47,12 @@ const EmbedList = () => {
   };
 
   useEffect(() => {
-    fetchEmbeds();
+    const controller = new AbortController();
+    axiosInstance.get("/embeds?sort=recent", { signal: controller.signal })
+      .then((res) => { if (!controller.signal.aborted) setEmbeds(res.data.data || []); })
+      .catch((error) => { if (!controller.signal.aborted) toast.error(formatErrorMessage(error, "Failed to load embeds")); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, []);
 
   return (
@@ -87,6 +92,7 @@ const EmbedList = () => {
                     <span className="text-xs px-3 py-1.5 bg-rose-50 text-rose-700 rounded-full font-black">
                       After {item.positionAfterNews} news
                     </span>
+                    {item.renderMode === "isolated" && <span className="text-xs px-3 py-1.5 bg-teal-50 text-teal-700 rounded-full font-black">Universal · Updated app required</span>}
                     <span className="text-xs px-3 py-1.5 bg-purple-50 text-purple-700 rounded-full font-black">
                       Height: {item.height}px
                     </span>
@@ -101,7 +107,7 @@ const EmbedList = () => {
                   <h3 className="text-xl font-black text-slate-950 mb-2 line-clamp-1">{item.title}</h3>
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
                     <code className="text-xs text-slate-600 font-mono block max-h-16 overflow-y-auto break-all whitespace-pre-wrap">
-                      {item.embedCode}
+                      {item.renderMode === "isolated" ? "Universal widget · Open Edit to view or modify the original source" : item.embedCode}
                     </code>
                   </div>
                 </div>

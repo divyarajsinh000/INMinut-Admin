@@ -11,7 +11,7 @@ export function getEmbedSizing(code, height, width, autoSize, options = {}) {
 }
 
 export function embedSizingCss(sizing) {
-  return `html,body{margin:0;padding:0;width:100%;} body{padding:${sizing.paddingVertical}px ${sizing.paddingHorizontal}px;box-sizing:border-box;} #embed-fit{width:100%;position:relative;overflow-x:${sizing.widthMode === "original" ? "auto" : "hidden"};overflow-y:hidden;} #embed-content{display:flow-root;position:absolute;top:0;width:${sizing.designWidth ? sizing.designWidth + "px" : "100%"};margin:0;transform-origin:top left;} #embed-content iframe,#embed-content img,#embed-content video,#embed-content object,#embed-content embed{max-width:100%;box-sizing:border-box;} #embed-content iframe{display:block;margin:${sizing.alignment === "left" ? "0 auto 0 0" : sizing.alignment === "right" ? "0 0 0 auto" : "0 auto"};} #embed-content img{height:auto;}`;
+  return `html,body{margin:0;padding:0;width:100%;} body{padding:${sizing.paddingVertical}px ${sizing.paddingHorizontal}px;box-sizing:border-box;} #embed-fit{width:100%;position:relative;height:${Math.max(60, sizing.fallbackHeight - 2 * sizing.paddingVertical)}px;overflow-x:${sizing.widthMode === "original" ? "auto" : "hidden"};overflow-y:hidden;} #embed-content{display:flow-root;position:absolute;top:0;width:${sizing.designWidth ? sizing.designWidth + "px" : "100%"};margin:0;transform-origin:top left;} #embed-content iframe,#embed-content img,#embed-content video,#embed-content object,#embed-content embed{max-width:100%;box-sizing:border-box;} #embed-content iframe{display:block;margin:${sizing.alignment === "left" ? "0 auto 0 0" : sizing.alignment === "right" ? "0 0 0 auto" : "0 auto"};} #embed-content img{height:auto;}`;
 }
 
 export function embedSizingScript(sizing, messageKey) {
@@ -34,8 +34,7 @@ export function embedSizingScript(sizing, messageKey) {
       var measured=Math.max(80,Math.min(4000,Math.ceil(h*scale+2*vertical)));
       if(Math.abs(measured-last)<2)return;last=measured;
       var msg={type:'embed-size',height:measured,key:key};
-      if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(msg));
-      else if(window.parent!==window)window.parent.postMessage(msg,'*');
+      if(window.parent!==window)window.parent.postMessage(msg,'*');
     }
     function schedule(){if(!pending){pending=true;requestAnimationFrame(measure);}}
     if(window.ResizeObserver){var ro=new ResizeObserver(schedule);ro.observe(root);}

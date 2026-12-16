@@ -10,6 +10,7 @@ import ToggleSwitch from "../components/ToggleSwitch";
 
 import EmbedAppPreview from "../components/EmbedAppPreview";
 import EmbedCategoryPicker from "../components/EmbedCategoryPicker";
+import { validateUniversalEmbed } from "../utils/universalEmbed";
 
 const AddEmbed = () => {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ const AddEmbed = () => {
     paddingVertical: 8,
     alignment: "center",
     positionAfterNews: 5,
-    isEnabled: true,
+    isEnabled: false,
     categories: [],
   });
 
@@ -41,7 +42,7 @@ const AddEmbed = () => {
         if (!Array.isArray(list)) throw new Error("Invalid category response");
         setCategories(list);
         setCategoriesReady(true);
-      } catch (error) {
+      } catch {
         toast.error("Failed to load categories. Please reload before saving.");
       }
     };
@@ -65,11 +66,15 @@ const AddEmbed = () => {
       return;
     }
 
+    const sourceError = validateUniversalEmbed(form.embedCode);
+    if (sourceError) { toast.error(sourceError); return; }
+
     try {
       setLoading(true);
       await axiosInstance.post("/embeds", {
         title: form.title,
         embedCode: form.embedCode,
+        renderMode: "isolated",
         shareUrl: form.shareUrl.trim(),
         height: Number(form.height),
         width: form.width === "" ? null : Number(form.width),
@@ -121,7 +126,8 @@ const AddEmbed = () => {
               placeholder="Paste <iframe>, <script> block, HTML, or a direct URL link here..."
               className="w-full border rounded-xl px-4 py-3 outline-none focus:ring-2 focus:ring-red-500 font-mono text-sm"
             />
-            <p className="text-xs text-slate-500 mt-1">Ensure the code contains correct responsive tags, or paste a direct URL (e.g., https://youtube.com/...).</p>
+            <p className="text-xs text-slate-500 mt-1">HTML, external scripts, inline scripts, iframes and HTTPS URLs are accepted (up to 256 KB).</p>
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Only publish widgets from sources you trust. Universal widgets require the updated mobile renderer. Until then, keep this card disabled to avoid showing an update notice in older apps.</p>
           </div>
 
           <div className="space-y-3 rounded-xl border border-slate-200 p-4">
@@ -210,7 +216,7 @@ const AddEmbed = () => {
   <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">
     This link will be shared when users click the share icon
     in the mobile app. If left empty, the app will try to
-    extract a link from the embed code automatically.
+    use the widget link in updated app versions. Enter a public share URL to control it.
   </p>
 </div>
           <div>
